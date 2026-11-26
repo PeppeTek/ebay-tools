@@ -31,7 +31,7 @@ for(const mk of Object.keys(C.MARKETS)){
  // A new manually saved V2 profile may override the preset fee tiers.
  const customV2=!!savedLocal&&Number(savedLocal.feePresetVersion)>=2;
  const percentages=valid?Object.fromEntries(fields.filter(k=>k!=='fixedFee').map(k=>[k,Number(r[k])])):{};
- S.fees[mk]={...preset,...percentages,sellerDiscountPct:Number(savedLocal?.sellerDiscountPct??0),shippingCharge:Number(savedLocal?.shippingCharge??0),fxConversionPct:Number(savedLocal?.fxConversionPct??0.03)};
+ S.fees[mk]={...preset,...percentages,sellerDiscountPct:Number(savedLocal?.sellerDiscountPct??0),shippingCharge:Number(savedLocal?.shippingCharge??0),fxConversionPct:Number(savedLocal?.fxConversionPct??preset.fxConversionPct??0.03),regulatoryFee:Number(savedLocal?.regulatoryFee??preset.regulatoryFee??0)};
  if(customV2){
    S.fees[mk].fixedFee=Number(savedLocal.fixedFee);
    for(const k of tierKeys)if(savedLocal[k]!==undefined)S.fees[mk][k]=Number(savedLocal[k]);
@@ -72,7 +72,7 @@ const style=document.createElement('style');style.id=styleId;style.textContent=
 '@media(max-width:420px){#'+panelId+' .row{grid-template-columns:minmax(0,1fr) 70px 90px;gap:4px}#'+panelId+' .main{padding:8px 10px}#'+panelId+' .hd{flex-wrap:wrap}#'+panelId+' .hd b{flex:1 0 100%}#'+panelId+' .hd select{flex:1 1 auto}}';
 document.head.appendChild(style);
 const panel=document.createElement('section');panel.id=panelId;
-panel.innerHTML='<div class="hd"><b><span style="color:#0cbcae">◩</span> DROPPER ANALYTICS<br><small>PriceMatch Pro</small></b><select data-el="market" aria-label="Paese di vendita" title="Paese di vendita"><option value="US">USA (USD)</option><option value="CA">Canada (CAD)</option><option value="AU">Australia (AUD)</option></select><button data-el="refresh" title="Aggiorna prezzo dalla pagina">↻</button><button data-el="gear" title="Tariffe">⚙</button><button data-el="close" title="Chiudi">×</button></div>'+
+panel.innerHTML='<div class="hd"><b><span style="color:#0cbcae">◩</span> DROPPER ANALYTICS<br><small>PriceMatch Pro</small></b><select data-el="market" aria-label="Paese di vendita" title="Paese di vendita"><option value="US">USA (USD)</option><option value="CA">Canada (CAD)</option><option value="AU">Australia (AUD)</option><option value="IT">Italia (EUR)</option></select><button data-el="refresh" title="Aggiorna prezzo dalla pagina">↻</button><button data-el="gear" title="Tariffe">⚙</button><button data-el="close" title="Chiudi">×</button></div>'+
 '<div class="main"><p class="dc-source-id"><b>Source Item ID:</b> '+esc(id)+'</p><label class="dc-title-label">Titolo per catalogo<input data-el="title" maxlength="255" placeholder="Titolo eBay"></label>'+
 
 // Hidden state fields preserve eBay price detection, currency conversions and Refresh without showing the removed original-price section.
@@ -94,9 +94,10 @@ panel.innerHTML='<div class="hd"><b><span style="color:#0cbcae">◩</span> DROPP
 document.body.appendChild(panel);
 const el=k=>panel.querySelector('[data-el="'+k+'"]');
 const cur=()=>C.MARKETS[S.market].currency;
+const displayAmount=(amount,currency=cur())=>currency==='EUR'&&S.market==='IT'?Number(amount).toFixed(2).replace('.',','):Number(amount).toFixed(2);
 function message(t,kind='info'){el('message').textContent=t;el('message').dataset.status=kind}
 function textMoney(k,value,us){
- const e=el(k),span=document.createElement('span');e.replaceChildren();span.textContent=value===null||value===undefined||!Number.isFinite(Number(value))?'—':Number(value).toFixed(2)+' '+cur();e.appendChild(span);
+ const e=el(k),span=document.createElement('span');e.replaceChildren();span.textContent=value===null||value===undefined||!Number.isFinite(Number(value))?'—':displayAmount(value)+' '+cur();e.appendChild(span);
  if(us!==null&&us!==undefined&&Number.isFinite(Number(us))&&cur()!=='USD'){const small=document.createElement('small');small.textContent=Number(us).toFixed(2)+' USD';e.appendChild(small)}
 }
 
@@ -148,7 +149,7 @@ function renderVariantRows(){
  function cellAmount(local,sourceCurrency){
   const node=document.createElement('div');node.className='dc-price';
   const heading=document.createElement('span');
-  heading.textContent=local===null?'n.d.':local.toFixed(2)+' '+target;
+  heading.textContent=local===null?'n.d.':displayAmount(local,target)+' '+target;
   node.appendChild(heading);
   if(target!=='USD'&&local!==null&&rate>0){
    const small=document.createElement('small');small.textContent=C.round(local*rate).toFixed(2)+' USD';node.appendChild(small);
@@ -352,14 +353,14 @@ function recalc(){
   for(const [amount,currency] of [[st.profitUSD,'USD'],[profitEur,'EUR']]){
    const line=document.createElement('div');line.className='dc-profit-line';
    const margin=st.marginPct===null?'—':st.marginPct.toFixed(2)+'%';
-   line.textContent=margin+'  ·  '+(amount===null?'—':amount.toFixed(2))+' '+currency;
+   line.textContent=margin+'  ·  '+(amount===null?'—':displayAmount(amount,currency))+' '+currency;
    profitNode.appendChild(line)
   }
  }
  profitNode.style.color=st?.profitUSD<0?'#b42318':'#16803d';
  textMoney('break-even',st?.breakEven??null,st?.breakEven!=null&&fx?C.round(st.breakEven*fx):null);
  const ratesAtOpening=S.fxAtStartup;
- el('fx-status').textContent=ratesAtOpening?('Cambio caricato all’avvio (Frankfurter · cache max 24 ore): 1 USD = '+(1/ratesAtOpening.CAD).toFixed(4)+' CAD · 1 USD = '+(1/ratesAtOpening.AUD).toFixed(4)+' AUD'):'Cambio all’avvio: in attesa di CAD e AUD';
+ el('fx-status').textContent=ratesAtOpening?('Cambio caricato all’avvio (Frankfurter · cache max 24 ore): '+(S.market==='IT'&&ratesAtOpening.EUR>0?'1 USD = '+(1/ratesAtOpening.EUR).toFixed(4).replace('.',',')+' EUR':'1 USD = '+(1/ratesAtOpening.CAD).toFixed(4)+' CAD · 1 USD = '+(1/ratesAtOpening.AUD).toFixed(4)+' AUD')):'Cambio all’avvio: in attesa di CAD e AUD';
  renderFeeDetails(st);
  el('source-label').textContent=S.sourceMethod==='manuale'?'Modificabile':'Letto: '+S.sourceMethod;
  if(S.variantMode){saveMasterState();renderVariantRows()}
@@ -377,7 +378,7 @@ function renderFeeDetails(st){
  function line(label,amount,strong=false){
   const row=document.createElement('div');row.className='dc-fee-line'+(strong?' dc-fee-emphasis':'');
   const left=document.createElement('span');left.textContent=label;
-  const right=document.createElement('b');right.textContent=Number(amount).toFixed(2)+' '+cur();
+  const right=document.createElement('b');right.textContent=displayAmount(amount)+' '+cur();
   row.append(left,right);wrapper.appendChild(row)
  }
  line('Prezzo articolo / unità',st.itemPrice);
@@ -392,6 +393,7 @@ function renderFeeDetails(st){
  line('Master Total ordine',st.masterTotal,true);
  line('Final Value Fee ('+C.round(S.fees[S.market].ebayFee*100)+'%)',st.fvf);
  line('International Fee ('+C.round(S.fees[S.market].internationalFee*100)+'%)',st.intl);
+  if(S.market==='IT')line('Tariffa adeguamento normativo ('+C.round(S.fees.IT.regulatoryFee*100)+'%)',st.regulatory);
  line('Tariffa fissa per ordine',st.fixedLocal);
  line('Marketing General Ads ('+C.round(S.fees[S.market].marketingFee*100)+'%)',st.ads);
  line('Commissioni prima IVA',st.feeSubtotal,true);
@@ -462,7 +464,7 @@ async function fxUpdate(){
  const errors=[];
  results.forEach((r,i)=>{if(r.status==='fulfilled')S.fx[r.value[0]]=r.value[1];else{delete S.fx[needed[i]];errors.push(needed[i]+': '+String(r.reason?.message||r.reason))}});
  S.fxInfo=errors.length?'Cambio non disponibile: '+errors.join(', '):'Cambio da Frankfurter (cache max 24 ore)';
- if(!S.fxAtStartup&&Number(S.fx.CAD)>0&&Number(S.fx.AUD)>0)S.fxAtStartup={CAD:S.fx.CAD,AUD:S.fx.AUD};
+ if(!S.fxAtStartup&&Number(S.fx.CAD)>0&&Number(S.fx.AUD)>0)S.fxAtStartup={CAD:S.fx.CAD,AUD:S.fx.AUD,EUR:S.fx.EUR};
  recalc();
  if(errors.length)message('Cambio mancante: utile e pareggio restano vuoti, senza inventare il tasso.','warn');
  else if(!data.price)message('Prezzo concorrente non rilevato. Inserisci prezzo e valuta manualmente.','warn');
@@ -470,7 +472,7 @@ async function fxUpdate(){
  else if(data.hasPriceVariants)message('Prodotto con possibili varianti: controlla il prezzo selezionato e usa ↻ per aggiornarlo.','warn');
  else message('Calcolatore pronto: verifica prezzo e valuta originali prima del salvataggio.','ok')
 }
-const labels={ebayFee:'Tariffa eBay (%)',internationalFee:'Tariffa internazionale (%)',marketingFee:'Marketing (%)',vatOnFees:'IVA sulle tariffe (%)',salesTaxEstimate:'Sales Tax stimata (%)',sellerDiscountPct:'Discount from seller (%)',fxConversionPct:'Costo conversione valutaria eBay (%)'};
+const labels={ebayFee:'Tariffa eBay (%)',internationalFee:'Tariffa internazionale (%)',marketingFee:'Marketing (%)',vatOnFees:'IVA sulle tariffe (%)',salesTaxEstimate:'Sales Tax stimata (%)',sellerDiscountPct:'Discount from seller (%)',fxConversionPct:'Costo conversione valutaria eBay (%)',regulatoryFee:'Tariffa adeguamento normativo (%)'};
 function feeLabel(key){
  if(key==='fixedFee')return 'Tariffa fissa ('+cur()+')';
  if(key==='shippingCharge')return 'Shipping and handling ('+cur()+')';
@@ -481,13 +483,16 @@ function feeLabel(key){
 }
 function renderSettings(){
  const box=el('feegrid');box.replaceChildren();
+ const info=el('settings').querySelector('p.hint');
+ if(info&&S.market==='IT')info.textContent='Italia: tariffe indicative per venditore professionale. Commissione variabile per categoria; 0,35 EUR per ordine e adeguamento normativo 0,35%. Sales Tax USA non applicabile: verifica IVA, tariffe effettive e vendite internazionali nelle impostazioni eBay.';
+ else if(info)info.textContent='Le tariffe fisse US e CA sono espresse direttamente nella valuta del paese, non convertite da 0,40 USD. L’Australia usa il valore osservato nel tuo estratto, modificabile.';
  function makeFeeField(key,container){
   const label=document.createElement('label'),input=document.createElement('input');
   const absolute=key==='fixedFee'||key==='shippingCharge'||key==='sellerDiscountPct'||tierKeys.includes(key);
   label.textContent=feeLabel(key);
   input.dataset.rate=key;input.type='number';input.min='0';input.step='.01';
   input.value=String(C.round(absolute?S.fees[S.market][key]:S.fees[S.market][key]*100));
-  if(key==='fixedFee'&&S.market!=='AU'){
+  if(key==='fixedFee'&&(S.market==='US'||S.market==='CA')){
    label.textContent='Tariffa fissa ('+cur()+')';
    input.type='text';input.value=Number(S.fees[S.market].fixedFeeLow).toFixed(2)+' / '+Number(S.fees[S.market].fixedFeeHigh).toFixed(2);
    input.readOnly=true;input.disabled=true;
@@ -495,8 +500,8 @@ function renderSettings(){
   }
   container.append(label,input);
  }
- for(const key of [...fields,'sellerDiscountPct','shippingCharge','fxConversionPct'])makeFeeField(key,box);
- if(S.market!=='AU'){
+ for(const key of [...fields,'sellerDiscountPct','shippingCharge','fxConversionPct',...(S.market==='IT'?['regulatoryFee']:[])])makeFeeField(key,box);
+ if(S.market==='US'||S.market==='CA'){
   const details=document.createElement('details');details.className='dc-tier-details';
   details.style.gridColumn='1 / -1';
   const summary=document.createElement('summary');
@@ -534,7 +539,7 @@ el('refresh').addEventListener('click',()=>{if(S.variantMode){void probeVariants
 function search(kind){
  const title=C.clean(el('title').value);if(!title){message('Titolo mancante, ricerca non avviata.','bad');return}
  const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120);
- const url=kind==='ali'?'https://www.aliexpress.us/w/wholesale-'+encodeURIComponent(slug)+'.html?SearchText='+encodeURIComponent(title):'https://'+C.MARKETS[S.market].amazon+'/s?k='+encodeURIComponent(title);
+ const url=kind==='ali'?'https://'+(S.market==='IT'?'www.aliexpress.com':'www.aliexpress.us')+'/w/wholesale-'+encodeURIComponent(slug)+'.html?SearchText='+encodeURIComponent(title)+(S.market==='IT'?'&shipCountry=IT':''):'https://'+C.MARKETS[S.market].amazon+'/s?k='+encodeURIComponent(title);
  window.open(url,'_blank','noopener,noreferrer');message('Ricerca '+(kind==='ali'?'AliExpress':'Amazon')+' aperta in una nuova scheda.','ok')
 }
 el('ali').addEventListener('click',()=>search('ali'));el('amazon').addEventListener('click',()=>search('amazon'));
@@ -543,7 +548,7 @@ async function ensureCatalogTransport(){
  if(loaded&&typeof loaded.save==='function'&&typeof loaded.buildPackage==='function')return loaded;
  // Older TEST bookmarklets may load only Core + UI, omitting the newly added transport.
  // Load this module only when necessary; no Apps Script/API request or AI tokens used here.
- const base='https://raw.githubusercontent.com/PeppeTek/ebay-tools/feature/competitor-calculator-2026-10-23/';
+ const base='https://raw.githubusercontent.com/PeppeTek/ebay-tools/feature/competitor-calculator-italy-2026-11-27/';
  const file='ebay-competitor-catalog-transport-v1.js';
  let response;
  try{response=await fetch(base+file+'?ts='+Date.now(),{cache:'no-store'})}
