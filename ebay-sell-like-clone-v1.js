@@ -263,7 +263,7 @@ function idFromManual(v){const s=String(v||'');return idFromTrustedText(s)||((s.
 function detectSourceItemId(){const u=new URL(location.href);for(const k of['itemId','itemid','sourceItemId','originalItemId']){const v=u.searchParams.get(k);if(/^\d{9,12}$/.test(String(v||'')))return String(v)}let id=idFromTrustedText(location.href);if(id)return id;id=idFromTrustedText(document.referrer);if(id)return id;return''}
 const isEbay=/^(?:www\.)?ebay\.[a-z.]{2,20}$/i.test(location.hostname);
 const pageText=clean((document.querySelector('h1')?.innerText||'')+' '+(document.body?.innerText||'').slice(0,6000));
-const looksLikeEditor=/\/sl\/(?:list|sell)|\/sell\//i.test(location.pathname)||/complete your listing|list it|photos & video|item specifics/i.test(pageText);
+const looksLikeEditor=/\/sl\/(?:list|sell)|\/lstng(?:\/|$)|\/sell\//i.test(location.pathname)||/complete your listing|list it|photos & video|item specifics/i.test(pageText);
 if(!isEbay||!looksLikeEditor){alert('Questa non sembra la pagina di modifica eBay aperta da “Sell one like this”.');return}
 let itemId=detectSourceItemId();
 if(!/^\d{9,12}$/.test(itemId)){
