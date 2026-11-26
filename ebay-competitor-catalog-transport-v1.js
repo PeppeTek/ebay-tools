@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const HEADERS=["*Action(SiteID=US|Country=US|Currency=USD|Version=1193)","Custom label (SKU)","Category ID","Category name","Title","Schedule Time","Item photo URL","Description","Buy It Now price","Start price","Relationship","Relationship details","Quantity","P:UPC","Shipping profile name","Return profile name","Payment profile name","Condition ID","Format","Duration","Location","C:Compatible Brand","C:Compatible Model","C:Features","C:Cord Type","C:Included Accessories","C:Charge Time","C:For","C:Form","C:Number in Pack","C:Scent","C:Suitable For","C:Power Source","C:Game","C:MPN","C:Brand","C:Type","C:Color","C:Item Height","C:Item Length","C:Item Width","C:Stove Type Compatibility","C:Model","C:Dosage","C:Expiration Date","C:Product","P:EPID","VideoID","C:EPA Registration Number","TakeBackPolicyID","Regional TakeBackPolicies","ProductCompliancePolicyID","Regional ProductCompliancePolicies","Hazmat Pictograms","Hazmat SignalWord","Hazmat Statements","Hazmat Component","EcoParticipationFee","Product Safety Pictograms","Product Safety Statements","Product Safety Component","Regulatory Document Ids","Manufacturer Name","Manufacturer AddressLine1","Manufacturer AddressLine2","Manufacturer City","Manufacturer Country","Manufacturer PostalCode","Manufacturer StateOrProvince","Manufacturer Phone","Manufacturer Email","Manufacturer ContactURL","Responsible Person 1","Responsible Person 1 Type","Responsible Person 1 AddressLine1","Responsible Person 1 AddressLine2","Responsible Person 1 City","Responsible Person 1 Country","Responsible Person 1 PostalCode","Responsible Person 1 StateOrProvince","Responsible Person 1 Phone","Responsible Person 1 Email","Responsible Person 1 ContactURL","C:Smart Home Compatibility","C:Smart Home Protocol","Shipping service 1 option","Shipping service 1 cost","Shipping service 1 priority","Shipping service 2 option","Shipping service 2 cost","Shipping service 2 priority","Max dispatch time","Returns accepted option","Returns within option","Refund option","Return shipping cost paid by","Best Offer Enabled","Best Offer Auto Accept Price","Minimum Best Offer Price","Immediate pay required","C:Style","C: Size","C:Department","C:Body Area","C:Material","C:Part Type","C:Number of Shelves","C:Ink Color","C:For Instrument","C:Insect Repellent Treated","C:Bait Type","C:Connectivity","C:Colour","C:Manufacturer Part Number","C:Author","C:Book Title","C:Language","C:Exterior Material","C:Exterior Colour","C:Size","C:Chipset Manufacturer","C:Chipset/GPU Model","C:Compatible Mattress Size","C:Frame Material","C:Playable Media Format","C:Set","C:Golf Club Type","C:Handedness","C:Format","C:Movie/TV Title","C:Shade","C:Artist","C:Release Title","C:Installation","PicURL"];
-const ACTION={US:'*Action(SiteID=US|Country=US|Currency=USD|Version=1193)',CA:'*Action(SiteID=Canada|Country=US|Currency=CAD|Version=1193|CC=UTF-8)',AU:'*Action(SiteID=Australia|Country=US|Currency=AUD|Version=1193)',IT:'*Action(SiteID=Italy|Country=IT|Currency=EUR|Version=1193)'};
+const ACTION={US:'*Action(SiteID=US|Country=US|Currency=USD|Version=1193)',CA:'*Action(SiteID=Canada|Country=US|Currency=CAD|Version=1193|CC=UTF-8)',AU:'*Action(SiteID=Australia|Country=US|Currency=AUD|Version=1193)',IT:'*Action(SiteID=Italy|Country=IT|Currency=EUR|Version=1193|CC=UTF-8)'};
 const CURRENCY={US:'USD',CA:'CAD',AU:'AUD',IT:'EUR'};
 function buildPackage(entry,marketplace){
  const mk=String(marketplace||'').toUpperCase(),id=String(entry?.itemId||'').trim();
@@ -70,14 +70,15 @@ function buildVariantPackage(entry,marketplace){
  return pkg
 }
 function toCsv(pkg){
- const esc=x=>{const t=String(x==null?'':x);return /[,"\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+ const delimiter=pkg.marketplace==='IT'?';':','; // Official eBay Italy flat-file format uses semicolons.
+ const esc=x=>{const t=String(x==null?'':x);return t.includes(delimiter)||/["\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
  const info=[0,1,2].map(()=>Array(pkg.headers.length).fill(''));
  info[0][0]='#INFO';info[0][1]='Created='+Date.now();
  info[1][0]='#INFO';info[1][1]='Version=1.0';
  info[2][0]='#INFO';
  const schedule=pkg.headers.indexOf('Schedule Time');
  if(schedule>=0)info[2][schedule]='YYYY-MM-DD HH:MM:SS';
- return '\uFEFF'+[...info,pkg.headers,...pkg.rows].map(r=>r.map(esc).join(',')).join('\r\n');
+ return '\uFEFF'+[...info,pkg.headers,...pkg.rows].map(r=>r.map(esc).join(delimiter)).join('\r\n');
 }
 function utf8Base64Url(txt){
  const bytes=new TextEncoder().encode(String(txt));let bin='';
