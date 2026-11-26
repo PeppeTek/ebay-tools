@@ -2,8 +2,8 @@
 (function(root){
 'use strict';
 const HEADERS=["*Action(SiteID=US|Country=US|Currency=USD|Version=1193)","Custom label (SKU)","Category ID","Category name","Title","Schedule Time","Item photo URL","Description","Buy It Now price","Start price","Relationship","Relationship details","Quantity","P:UPC","Shipping profile name","Return profile name","Payment profile name","Condition ID","Format","Duration","Location","C:Compatible Brand","C:Compatible Model","C:Features","C:Cord Type","C:Included Accessories","C:Charge Time","C:For","C:Form","C:Number in Pack","C:Scent","C:Suitable For","C:Power Source","C:Game","C:MPN","C:Brand","C:Type","C:Color","C:Item Height","C:Item Length","C:Item Width","C:Stove Type Compatibility","C:Model","C:Dosage","C:Expiration Date","C:Product","P:EPID","VideoID","C:EPA Registration Number","TakeBackPolicyID","Regional TakeBackPolicies","ProductCompliancePolicyID","Regional ProductCompliancePolicies","Hazmat Pictograms","Hazmat SignalWord","Hazmat Statements","Hazmat Component","EcoParticipationFee","Product Safety Pictograms","Product Safety Statements","Product Safety Component","Regulatory Document Ids","Manufacturer Name","Manufacturer AddressLine1","Manufacturer AddressLine2","Manufacturer City","Manufacturer Country","Manufacturer PostalCode","Manufacturer StateOrProvince","Manufacturer Phone","Manufacturer Email","Manufacturer ContactURL","Responsible Person 1","Responsible Person 1 Type","Responsible Person 1 AddressLine1","Responsible Person 1 AddressLine2","Responsible Person 1 City","Responsible Person 1 Country","Responsible Person 1 PostalCode","Responsible Person 1 StateOrProvince","Responsible Person 1 Phone","Responsible Person 1 Email","Responsible Person 1 ContactURL","C:Smart Home Compatibility","C:Smart Home Protocol","Shipping service 1 option","Shipping service 1 cost","Shipping service 1 priority","Shipping service 2 option","Shipping service 2 cost","Shipping service 2 priority","Max dispatch time","Returns accepted option","Returns within option","Refund option","Return shipping cost paid by","Best Offer Enabled","Best Offer Auto Accept Price","Minimum Best Offer Price","Immediate pay required","C:Style","C: Size","C:Department","C:Body Area","C:Material","C:Part Type","C:Number of Shelves","C:Ink Color","C:For Instrument","C:Insect Repellent Treated","C:Bait Type","C:Connectivity","C:Colour","C:Manufacturer Part Number","C:Author","C:Book Title","C:Language","C:Exterior Material","C:Exterior Colour","C:Size","C:Chipset Manufacturer","C:Chipset/GPU Model","C:Compatible Mattress Size","C:Frame Material","C:Playable Media Format","C:Set","C:Golf Club Type","C:Handedness","C:Format","C:Movie/TV Title","C:Shade","C:Artist","C:Release Title","C:Installation","PicURL"];
-const ACTION={US:'*Action(SiteID=US|Country=US|Currency=USD|Version=1193)',CA:'*Action(SiteID=Canada|Country=US|Currency=CAD|Version=1193|CC=UTF-8)',AU:'*Action(SiteID=Australia|Country=US|Currency=AUD|Version=1193)'};
-const CURRENCY={US:'USD',CA:'CAD',AU:'AUD'};
+const ACTION={US:'*Action(SiteID=US|Country=US|Currency=USD|Version=1193)',CA:'*Action(SiteID=Canada|Country=US|Currency=CAD|Version=1193|CC=UTF-8)',AU:'*Action(SiteID=Australia|Country=US|Currency=AUD|Version=1193)',IT:'*Action(SiteID=Italy|Country=IT|Currency=EUR|Version=1193)'};
+const CURRENCY={US:'USD',CA:'CAD',AU:'AUD',IT:'EUR'};
 function buildPackage(entry,marketplace){
  const mk=String(marketplace||'').toUpperCase(),id=String(entry?.itemId||'').trim();
  const title=String(entry?.title||'').replace(/\s+/g,' ').trim(),price=Number(entry?.price);
@@ -27,7 +27,7 @@ function buildPackage(entry,marketplace){
  row[at('Condition ID')]='1000';
  row[at('Format')]='FixedPrice';
  row[at('Duration')]='GTC';
- row[at('Location')]='Fort Pierce, FL';
+ row[at('Location')]=mk==='IT'?'':'Fort Pierce, FL'; // Never copy US location into an Italian listing.
  row[at('C:MPN')]='000'+id; // Explicit synthetic part number requested by the user.
  row[at('C:Brand')]='Unbranded';
  return {version:1,marketplace:mk,sheetName:'Catalogo '+(mk==='US'?'USA':mk),sourceItemId:id,
@@ -62,7 +62,7 @@ function buildVariantPackage(entry,marketplace){
   child[idx('Relationship details')]=rel;
   child[idx('Start price')]=price.toFixed(2);
   child[idx('Quantity')]='1';
-  child[idx('Location')]='Fort Pierce, FL';
+  child[idx('Location')]=pkg.marketplace==='IT'?'':'Fort Pierce, FL'; // Italian location requires seller-supplied value.
   // Category, Brand, MPN and Payment Policy belong on the Master only; UPC is not invented.
   rows.push(child);
  }
