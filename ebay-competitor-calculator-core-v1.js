@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const HOST_CURRENCY={'ebay.com':'USD','ebay.ca':'CAD','ebay.com.au':'AUD','ebay.co.uk':'GBP','ebay.it':'EUR','ebay.de':'EUR','ebay.fr':'EUR','ebay.es':'EUR','ebay.ie':'EUR','ebay.ch':'CHF','ebay.com.sg':'SGD','ebay.com.my':'MYR','ebay.com.hk':'HKD'};
-const MARKETS={US:{currency:'USD',amazon:'www.amazon.com'},CA:{currency:'CAD',amazon:'www.amazon.ca'},AU:{currency:'AUD',amazon:'www.amazon.com.au'}};
+const MARKETS={US:{currency:'USD',amazon:'www.amazon.com'},CA:{currency:'CAD',amazon:'www.amazon.ca'},AU:{currency:'AUD',amazon:'www.amazon.com.au'},IT:{currency:'EUR',amazon:'www.amazon.it'}};
 const DEFAULT_FEES={ebayFee:0.136,internationalFee:0.016,marketingFee:0.02,vatOnFees:0.22,salesTaxEstimate:0.06,fixedFee:0.40};
 // Decimal shift avoids common IEEE-754 half-cent errors (e.g. 8.075 -> 8.08).
 const round=n=>{
@@ -21,7 +21,7 @@ function num(raw){
  const n=Number(s);
  return Number.isFinite(n)?n:null;
 }
-function countryFromHost(host){const h=String(host||'').toLowerCase().replace(/^www\./,'');return h==='ebay.com.au'?'AU':h==='ebay.ca'?'CA':'US'}
+function countryFromHost(host){const h=String(host||'').toLowerCase().replace(/^www\./,'');return h==='ebay.com.au'?'AU':h==='ebay.ca'?'CA':h==='ebay.it'?'IT':'US'}
 function currencyFromHost(host){return HOST_CURRENCY[String(host||'').toLowerCase().replace(/^www\./,'')]||'USD'}
 function money(raw, fallback='USD'){
  const s=clean(raw).replace(/\u00a0/g,' ');
@@ -34,7 +34,9 @@ function money(raw, fallback='USD'){
 const MARKET_FEES={
  US:{ebayFee:.136,internationalFee:.016,marketingFee:.02,vatOnFees:.22,salesTaxEstimate:.07,fixedFee:.40,fixedFeeLow:.30,fixedFeeHigh:.40,fixedFeeThreshold:10,feeSource:'US screenshot + official eBay USD fee tiers'},
  CA:{ebayFee:.136,internationalFee:.016,marketingFee:.02,vatOnFees:.22,salesTaxEstimate:.06,fixedFee:.40,fixedFeeLow:.30,fixedFeeHigh:.40,fixedFeeThreshold:10,feeSource:'Canada official CAD fee tiers; international/tax estimates'},
- AU:{ebayFee:.1218,internationalFee:.016,marketingFee:0,vatOnFees:.22,salesTaxEstimate:.09,fixedFee:.27,feeSource:'Actual AU screenshot, category-specific and account-specific'}
+ AU:{ebayFee:.1218,internationalFee:.016,marketingFee:0,vatOnFees:.22,salesTaxEstimate:.09,fixedFee:.27,feeSource:'Actual AU screenshot, category-specific and account-specific'},
+ // Configurable illustrative eBay.it professional seller scenario: rates vary by category/account.
+ IT:{ebayFee:.11,internationalFee:0,marketingFee:0,vatOnFees:.22,salesTaxEstimate:0,fixedFee:.35,regulatoryFee:.0035,fxConversionPct:0,feeSource:'IT indicative professional seller baseline; verify category/account/taxes'}
 };
 
 function transactionTotals(price,rates,options={}){
@@ -68,17 +70,21 @@ function feeItems(price,rates,options={}){
  const r={...DEFAULT_FEES,...(rates||{})},t=transactionTotals(price,r,options);
  if(!t)return null;
  const fixedLocal=perOrderFee(price,r,options);
+ const regulation=Number(r.regulatoryFee||0);
+ if(!Number.isFinite(regulation)||regulation<0||regulation>=1)return null;
+ const regPerUnit=round(t.masterPerUnit*regulation);
+ const regulatory=round(regPerUnit*t.quantity);
  const fvfPerUnit=round(t.masterPerUnit*Number(r.ebayFee));
  const intlPerUnit=round(t.masterPerUnit*Number(r.internationalFee));
  const adsPerUnit=round(t.masterPerUnit*Number(r.marketingFee));
  const fvf=round(fvfPerUnit*t.quantity),intl=round(intlPerUnit*t.quantity),ads=round(adsPerUnit*t.quantity);
- const subtotal=round(fvf+intl+ads+fixedLocal),vat=round(subtotal*Number(r.vatOnFees));
+ const subtotal=round(fvf+intl+ads+regulatory+fixedLocal),vat=round(subtotal*Number(r.vatOnFees));
  const total=round(subtotal+vat),net=round(t.buyerRevenue-total);
  const variable=(1+Number(r.salesTaxEstimate))*(1-t.discountPct/100)*
-     (Number(r.ebayFee)+Number(r.internationalFee)+Number(r.marketingFee))*(1+Number(r.vatOnFees));
+     (Number(r.ebayFee)+Number(r.internationalFee)+Number(r.marketingFee)+regulation)*(1+Number(r.vatOnFees));
  if(variable>=1||!Number.isFinite(total))return null;
- return {...t,base:t.masterPerUnit,fvf,intl,ads,fixedLocal,vat,fee:total,net,variableRate:variable,
-    feeSubtotal:subtotal,fvfPerUnit,intlPerUnit,adsPerUnit};
+ return {...t,base:t.masterPerUnit,fvf,intl,ads,regulatory,fixedLocal,vat,fee:total,net,variableRate:variable,
+    feeSubtotal:subtotal,fvfPerUnit,intlPerUnit,adsPerUnit,regPerUnit};
 }
 function breakEvenPrice(costUsd,fx,rates,options={}){
  const c=Number(costUsd),fxn=Number(fx);
