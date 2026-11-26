@@ -485,7 +485,7 @@ function renderSettings(){
  const box=el('feegrid');box.replaceChildren();
  const info=el('settings').querySelector('p.hint');
  if(info&&S.market==='IT')info.textContent='Italia: tariffe indicative per venditore professionale. Commissione variabile per categoria; 0,35 EUR per ordine e adeguamento normativo 0,35%. Sales Tax USA non applicabile: verifica IVA, tariffe effettive e vendite internazionali nelle impostazioni eBay.';
- else if(info)info.textContent='Le tariffe fisse US e CA sono espresse direttamente nella valuta del paese, non convertite da 0,40 USD. L’Australia usa il valore osservato nel tuo estratto, modificabile.';
+ else if(info)info.textContent="Le tariffe fisse US e CA sono espresse direttamente nella valuta del paese, non convertite da 0,40 USD. L'Australia usa il valore osservato nel tuo estratto, modificabile.";
  function makeFeeField(key,container){
   const label=document.createElement('label'),input=document.createElement('input');
   const absolute=key==='fixedFee'||key==='shippingCharge'||key==='sellerDiscountPct'||tierKeys.includes(key);
